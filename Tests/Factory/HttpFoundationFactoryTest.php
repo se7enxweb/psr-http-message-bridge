@@ -127,6 +127,27 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertSame('a=1', $this->factory->createRequest($serverRequest)->server->get('QUERY_STRING'));
     }
 
+    /**
+     * @dataProvider provideHeadersWithUnderscores
+     */
+    public function testCreateRequestIgnoresHeaderNamesWithUnderscores(array $headers, array $expected, array $server = [])
+    {
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'GET', null, $server);
+        $request = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame($expected, $request->headers->all()['x-forwarded-for'] ?? []);
+        $this->assertFalse($request->server->has('HTTP_X_FORWARDED_FOR'));
+    }
+
+    public static function provideHeadersWithUnderscores(): iterable
+    {
+        yield [['X_Forwarded_For' => ['127.0.0.1']], []];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'x_forwarded-for' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X_Forwarded_For' => ['127.0.0.1']], [], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9'], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+    }
+
     public function testCreateRequestWithNullParsedBody()
     {
         $serverRequest = new ServerRequest(
