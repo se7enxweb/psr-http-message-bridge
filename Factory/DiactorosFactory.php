@@ -58,10 +58,18 @@ class DiactorosFactory implements HttpMessageFactoryInterface
             ? DiactorosRequestFactory::normalizeFiles($this->getFiles($symfonyRequest->files->all()))
             : \Zend\Diactoros\normalizeUploadedFiles($this->getFiles($symfonyRequest->files->all()));
 
+        $requestUri = $symfonyRequest->getRequestUri();
+        $query = $symfonyRequest->server->get('QUERY_STRING');
+
+        // a "#" is part of the query string for PHP, not the start of a fragment
+        if (null !== $query && false !== strpos($query, '#')) {
+            $requestUri = explode('?', $requestUri, 2)[0].'?'.str_replace('#', '%23', $query);
+        }
+
         $request = new ServerRequest(
             $server,
             $files,
-            $symfonyRequest->getSchemeAndHttpHost().$symfonyRequest->getRequestUri(),
+            $symfonyRequest->getSchemeAndHttpHost().$requestUri,
             $symfonyRequest->getMethod(),
             $body,
             $headers
@@ -71,7 +79,7 @@ class DiactorosFactory implements HttpMessageFactoryInterface
             ->withCookieParams($symfonyRequest->cookies->all())
             ->withQueryParams($symfonyRequest->query->all())
             ->withParsedBody($symfonyRequest->request->all())
-            ->withRequestTarget($symfonyRequest->getRequestUri())
+            ->withRequestTarget($requestUri)
         ;
 
         foreach ($symfonyRequest->attributes->all() as $key => $value) {

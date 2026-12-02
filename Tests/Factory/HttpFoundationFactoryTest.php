@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\PsrHttpMessage\Tests\Factory;
 
+use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UploadedFileInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -82,6 +83,48 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('The body', $symfonyRequest->getContent());
         $this->assertEquals('1.0', $symfonyRequest->headers->get('X-Dunglas-API-Platform'));
         $this->assertEquals(['a', 'b'], $symfonyRequest->headers->get('X-data', null, false));
+    }
+
+    public function testCreateRequestWithQueryParamsNotInSyncWithTheUri()
+    {
+        // e.g. query params parsed from a raw query string that the URI ends at the "#"
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?id=1#&id=2')
+            ->withQueryParams(['id' => '2']);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame(['id' => '2'], $symfonyRequest->query->all());
+        $this->assertSame('id=2', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('http://example.com/path?id=2', $symfonyRequest->getUri());
+    }
+
+    public function testCreateRequestWithQueryParamsNotInSyncWithTheServerParams()
+    {
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?id=1', ['REQUEST_URI' => '/path?id=1', 'QUERY_STRING' => 'id=1'])
+            ->withQueryParams(['id' => '2']);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('id=2', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('/path?id=2', $symfonyRequest->getRequestUri());
+    }
+
+    public function testCreateRequestKeepsTheQueryStringInSyncWithQueryParams()
+    {
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?b=1&a=%41&c%5B%5D=x+y')
+            ->withQueryParams(['b' => '1', 'a' => 'A', 'c' => ['x y']]);
+
+        $this->assertSame('b=1&a=%41&c%5B%5D=x+y', $this->factory->createRequest($serverRequest)->server->get('QUERY_STRING'));
+    }
+
+    public function testCreateRequestKeepsTheQueryStringWithoutQueryParams()
+    {
+        $serverRequest = (new Psr17Factory())->createServerRequest('GET', 'http://example.com/path?a=1')->withQueryParams([]);
+
+        $this->assertSame('a=1', $this->factory->createRequest($serverRequest)->server->get('QUERY_STRING'));
     }
 
     public function testCreateRequestWithNullParsedBody()

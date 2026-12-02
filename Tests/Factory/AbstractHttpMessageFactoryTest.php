@@ -119,6 +119,24 @@ abstract class AbstractHttpMessageFactoryTest extends TestCase
         $this->assertEquals(['2.8'], $psrRequest->getHeader('X-Symfony'));
     }
 
+    public function testCreateRequestKeepsTheHashOfTheQueryStringInTheQueryOfTheUri()
+    {
+        // PHP doesn't stop at the "#" when it parses the query string
+        $request = new Request(['id' => '2'], [], [], [], [], [
+            'HTTP_HOST' => 'dunglas.fr',
+            'REQUEST_URI' => '/path?id=1#&id=2',
+            'QUERY_STRING' => 'id=1#&id=2',
+        ]);
+
+        $psrRequest = $this->factory->createRequest($request);
+        parse_str($psrRequest->getUri()->getQuery(), $query);
+
+        $this->assertSame(['id' => '2'], $query);
+        $this->assertSame('', $psrRequest->getUri()->getFragment());
+        $this->assertSame(['id' => '2'], $psrRequest->getQueryParams());
+        $this->assertStringNotContainsString('#', $psrRequest->getRequestTarget());
+    }
+
     public function testGetContentCanBeCalledAfterRequestCreation()
     {
         $header = ['HTTP_HOST' => 'dunglas.fr'];

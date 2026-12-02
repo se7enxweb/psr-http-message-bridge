@@ -59,6 +59,20 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
 
         $server = array_replace($server, $psrRequest->getServerParams());
 
+        // PSR-7 doesn't keep the query params in sync with the URI, but the query string must match the query bag;
+        // some implementations leave the query params empty, keep the query string for them
+        if (isset($server['QUERY_STRING']) && $queryParams = $psrRequest->getQueryParams()) {
+            @parse_str($server['QUERY_STRING'], $query);
+
+            if ($query !== $queryParams) {
+                $server['QUERY_STRING'] = http_build_query($queryParams, '', '&');
+
+                if (isset($server['REQUEST_URI']) && false !== $pos = strpos($server['REQUEST_URI'], '?')) {
+                    $server['REQUEST_URI'] = substr($server['REQUEST_URI'], 0, $pos + 1).$server['QUERY_STRING'];
+                }
+            }
+        }
+
         $parsedBody = $psrRequest->getParsedBody();
         $parsedBody = \is_array($parsedBody) ? $parsedBody : [];
 
