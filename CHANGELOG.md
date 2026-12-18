@@ -1,6 +1,19 @@
 CHANGELOG
 =========
 
+# 2.3.2 (2026-12-18)
+
+Security release of se7enxweb/psr-http-message-bridge, which replaces symfony/psr-http-message-bridge on the 2.3 line.
+Symfony fixed these issues in 6.4.53, 7.4.27, 8.1.15 and 8.2.2 only; the fixes are backported here, with their tests.
+
+* CVE-2026-149647 (GHSA-2gcx-4v3c-p5jr): a `#` in the query string no longer lets a client bypass `UriSigner` or poison
+  `HttpCache`. `PsrHttpFactory` encodes it as `%23` in the URI, and `HttpFoundationFactory` builds the query string
+  from the query params when they differ from the query of the URI.
+* CVE-2026-149648 (GHSA-r463-gxvq-f2vj): header names with an underscore are ignored, as web servers do, so that they
+  cannot stand in for others such as `X-Forwarded-For`; their copies in the `HTTP_*` server parameters are removed too.
+  As in Symfony's follow-up, `Content_Type` and `Content_Length` copies in `CONTENT_TYPE` and `CONTENT_LENGTH` are
+  removed as well.
+
 # 2.3.1 (2023-07-26)
 
 * Don't rely on `Request::getPayload()` to populate the parsed body
