@@ -36,6 +36,10 @@ jobs:
               with:
                   dependency-versions: '${{ matrix.deps }}'
 
+            - name: Newest test runner for the lowest dependencies
+              if: "${{ matrix.deps == 'lowest' }}"
+              run: composer update --no-interaction symfony/phpunit-bridge
+
             - name: Install PHPUnit
               run: vendor/bin/simple-phpunit install
 
