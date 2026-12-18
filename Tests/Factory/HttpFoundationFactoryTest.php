@@ -277,7 +277,9 @@ class HttpFoundationFactoryTest extends TestCase
     {
         $reflection = new \ReflectionClass($this->factory);
         $createUploadedFile = $reflection->getMethod('createUploadedFile');
-        $createUploadedFile->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $createUploadedFile->setAccessible(true);
+        }
 
         return $createUploadedFile->invokeArgs($this->factory, [$uploadedFile]);
     }

@@ -35,7 +35,7 @@ class ServerRequest extends Message implements ServerRequestInterface
      * @param UriInterface|string|null $uri
      * @param array|object|null        $data
      */
-    public function __construct(string $version = '1.1', array $headers = [], StreamInterface $body = null, string $requestTarget = '/', string $method = 'GET', $uri = null, array $server = [], array $cookies = [], array $query = [], array $uploadedFiles = [], $data = null, array $attributes = [])
+    public function __construct(string $version = '1.1', array $headers = [], ?StreamInterface $body = null, string $requestTarget = '/', string $method = 'GET', $uri = null, array $server = [], array $cookies = [], array $query = [], array $uploadedFiles = [], $data = null, array $attributes = [])
     {
         parent::__construct($version, $headers, $body);
 
