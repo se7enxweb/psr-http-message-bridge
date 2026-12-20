@@ -1,5 +1,5 @@
 {
-    "name": "symfony/psr-http-message-bridge",
+    "name": "se7enxweb/psr-http-message-bridge",
     "type": "symfony-bridge",
     "description": "PSR HTTP message bridge",
     "keywords": ["http", "psr-7", "psr-17", "http-message"],
@@ -15,8 +15,11 @@
             "homepage": "http://symfony.com/contributors"
         }
     ],
+    "replace": {
+        "symfony/psr-http-message-bridge": "self.version"
+    },
     "require": {
-        "php": "^7.1",
+        "php": "^7.1 || ^8.0",
         "psr/http-message": "^1.0",
         "symfony/http-foundation": "^3.4 || ^4.0"
     },
