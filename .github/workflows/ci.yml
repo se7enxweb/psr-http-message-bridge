@@ -47,3 +47,41 @@ jobs:
               run: vendor/bin/simple-phpunit
               env:
                   SYMFONY_DEPRECATIONS_HELPER: 'max[self]=0'
+
+    installable:
+        name: 'Installable with Composer blocking insecure packages'
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  coverage: none
+                  tools: composer:v2
+
+            # a project of the Symfony 5.4 line that requires symfony/psr-http-message-bridge ^2.0 (as bundles do)
+            # next to this package, with the blocking of packages that have security advisories switched on
+            - name: Install into a project
+              run: |
+                  composer --version
+                  mkdir ../project && cd ../project
+                  cat > composer.json <<JSON
+                  {
+                      "name": "test/installable",
+                      "version": "1.0.0",
+                      "repositories": [{"type": "path", "url": "$GITHUB_WORKSPACE", "options": {"symlink": false, "versions": {"se7enxweb/psr-http-message-bridge": "2.3.99"}}}],
+                      "require": {
+                          "se7enxweb/psr-http-message-bridge": "^2.3",
+                          "symfony/psr-http-message-bridge": "^2.0",
+                          "symfony/http-foundation": "5.4.*"
+                      },
+                      "config": {"audit": {"block-insecure": true}}
+                  }
+                  JSON
+                  composer update --no-interaction --no-progress
+                  composer show | grep psr-http-message-bridge
+                  if composer show symfony/psr-http-message-bridge --name-only 2>/dev/null | grep -qx symfony/psr-http-message-bridge; then echo "the original package was installed"; exit 1; fi
