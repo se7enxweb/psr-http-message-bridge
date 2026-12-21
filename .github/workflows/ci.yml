@@ -63,7 +63,8 @@ jobs:
                   coverage: none
                   tools: composer:v2
 
-            # a project of the Symfony 5.4 line that requires this package, with the blocking of packages that have
+            # a project of the Symfony 5.4 line that requires this package and symfony/psr-http-message-bridge ^2.0 (as
+            # bundles do; Composer loads the advisories of the names a project asks for), with the blocking of packages that have
             # security advisories switched on. Without the ignore entries Composer must refuse it: the package replaces
             # symfony/psr-http-message-bridge, so the advisories of that package stay visible to its users. With the
             # documented fork-evidence entries (fixed in 2.3.2) it installs.
@@ -79,6 +80,7 @@ jobs:
                       "repositories": [{"type": "path", "url": "$GITHUB_WORKSPACE", "options": {"symlink": false, "versions": {"se7enxweb/psr-http-message-bridge": "2.3.99"}}}],
                       "require": {
                           "se7enxweb/psr-http-message-bridge": "^2.3",
+                          "symfony/psr-http-message-bridge": "^2.0",
                           "symfony/http-foundation": "5.4.*"
                       },
                       "config": {"audit": {"block-insecure": true $1}$2}
