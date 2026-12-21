@@ -1,6 +1,18 @@
 CHANGELOG
 =========
 
+# 2.3.3 (2026-12-20)
+
+Installable with Composer's blocking of insecure packages (Composer 2.9 and later); the code is the same as 2.3.2.
+
+* The package `provide`s symfony/psr-http-message-bridge (and conflicts with it) instead of `replace`-ing it.
+  Composer checks the security advisories of a package under every name it replaces, at the package's own version:
+  2.3.2 was matched against the advisories of symfony/psr-http-message-bridge (`>=2.0.0,<3.0.0`) and refused, although
+  it carries their fixes. Provided names are not matched, so 2.3.3 installs, and still satisfies every package that
+  requires symfony/psr-http-message-bridge `^2.0`; the conflict keeps the original package from being installed next
+  to it. The advisories are PKSA-q25n-5mw6-kn7b (CVE-2026-149647) and PKSA-ybnc-wbff-gtp5 (CVE-2026-149648), both
+  fixed in 2.3.2 (see below).
+
 # 2.3.2 (2026-12-18)
 
 Security release of se7enxweb/psr-http-message-bridge, which replaces symfony/psr-http-message-bridge on the 2.3 line.
