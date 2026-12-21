@@ -1,6 +1,31 @@
 CHANGELOG
 =========
 
+# 2.3.4 (2026-12-20)
+
+The package `replace`s symfony/psr-http-message-bridge again, as 2.3.2 did; the code is the same as 2.3.2 and 2.3.3.
+
+* 2.3.3 `provide`d symfony/psr-http-message-bridge (and conflicted with it) so that Composer would install it with
+  insecure packages blocked. That was a mistake: Composer matches advisories against replaced names but not against
+  provided ones, so with 2.3.3 a project no longer sees any future advisory of symfony/psr-http-message-bridge that
+  applies to this line. 2.3.4 restores `replace`; 2.3.3 stays published (tags are never changed), but do not use it.
+* Composer refuses this package with insecure packages blocked, because the advisories of
+  symfony/psr-http-message-bridge (`>=2.0.0,<3.0.0`) match it by its replaced name although it carries their fixes.
+  Projects record that evidence and ignore exactly those two advisories, as for the other fixed forks:
+
+  ```json
+  "config": {
+      "policy": {"advisories": {"ignore-id": {
+          "PKSA-q25n-5mw6-kn7b": "CVE-2026-149647 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of Symfony 6.4.53 to the 2.3 line",
+          "PKSA-ybnc-wbff-gtp5": "CVE-2026-149648 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of Symfony 6.4.53 to the 2.3 line"
+      }}},
+      "audit": {"ignore": {
+          "PKSA-q25n-5mw6-kn7b": "CVE-2026-149647 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of Symfony 6.4.53 to the 2.3 line",
+          "PKSA-ybnc-wbff-gtp5": "CVE-2026-149648 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2, which backports the upstream fix of Symfony 6.4.53 to the 2.3 line"
+      }}
+  }
+  ```
+
 # 2.3.3 (2026-12-20)
 
 Installable with Composer's blocking of insecure packages (Composer 2.9 and later); the code is the same as 2.3.2.
