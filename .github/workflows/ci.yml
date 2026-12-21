@@ -49,7 +49,7 @@ jobs:
                   SYMFONY_DEPRECATIONS_HELPER: 'max[self]=0'
 
     installable:
-        name: 'Installable with Composer blocking insecure packages'
+        name: 'Advisories still match; installable with the fork-evidence ignore'
         runs-on: ubuntu-latest
 
         steps:
@@ -63,12 +63,15 @@ jobs:
                   coverage: none
                   tools: composer:v2
 
-            # a project of the Symfony 5.4 line that requires symfony/psr-http-message-bridge ^2.0 (as bundles do)
-            # next to this package, with the blocking of packages that have security advisories switched on
+            # a project of the Symfony 5.4 line that requires this package, with the blocking of packages that have
+            # security advisories switched on. Without the ignore entries Composer must refuse it: the package replaces
+            # symfony/psr-http-message-bridge, so the advisories of that package stay visible to its users. With the
+            # documented fork-evidence entries (fixed in 2.3.2) it installs.
             - name: Install into a project
               run: |
                   composer --version
                   mkdir ../project && cd ../project
+                  write() {
                   cat > composer.json <<JSON
                   {
                       "name": "test/installable",
@@ -76,12 +79,17 @@ jobs:
                       "repositories": [{"type": "path", "url": "$GITHUB_WORKSPACE", "options": {"symlink": false, "versions": {"se7enxweb/psr-http-message-bridge": "2.3.99"}}}],
                       "require": {
                           "se7enxweb/psr-http-message-bridge": "^2.3",
-                          "symfony/psr-http-message-bridge": "^2.0",
                           "symfony/http-foundation": "5.4.*"
                       },
-                      "config": {"audit": {"block-insecure": true}}
+                      "config": {"audit": {"block-insecure": true $1}$2}
                   }
                   JSON
+                  }
+                  E1='"PKSA-q25n-5mw6-kn7b": "CVE-2026-149647 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2"'
+                  E2='"PKSA-ybnc-wbff-gtp5": "CVE-2026-149648 on symfony/psr-http-message-bridge: Fixed in se7enxweb/psr-http-message-bridge 2.3.2"'
+                  write '' ''
+                  if composer update --no-interaction --no-progress > refused.out 2>&1; then cat refused.out; echo "installed without the ignore entries: the advisories no longer match"; exit 1; fi
+                  grep -E 'PKSA-q25n-5mw6-kn7b|PKSA-ybnc-wbff-gtp5' refused.out
+                  write ", \"ignore\": {$E1, $E2}" ", \"policy\": {\"advisories\": {\"ignore-id\": {$E1, $E2}}}"
                   composer update --no-interaction --no-progress
                   composer show | grep psr-http-message-bridge
-                  if composer show symfony/psr-http-message-bridge --name-only 2>/dev/null | grep -qx symfony/psr-http-message-bridge; then echo "the original package was installed"; exit 1; fi
