@@ -44,8 +44,30 @@ jobs:
               if: "${{ matrix.deps == 'symfony-3.4' }}"
               run: composer require --no-update 'symfony/http-foundation:3.4.*'
 
+            # The 3.4 and 4.x lines of symfony/http-foundation, which this version supports, get no corrections for these ten
+            # any more. Composer still reports them, and refuses packages with any other advisory. Composer 2.2 on PHP 7.1
+            # does not have this check.
+            - name: Allow symfony/http-foundation 3.4 and 4.x in this job
+              if: "${{ matrix.php != '7.1' }}"
+              run: |
+                  composer config --json policy.advisories.ignore-id '{
+                    "PKSA-zpmq-mjc2-6kzv": {"on-audit": false},
+                    "PKSA-9324-b785-svmw": {"on-audit": false},
+                    "PKSA-n8ny-bp75-h811": {"on-audit": false},
+                    "PKSA-pvfq-js7f-y1vd": {"on-audit": false},
+                    "PKSA-mz8x-xq3c-5zzg": {"on-audit": false},
+                    "PKSA-7b9s-mkdg-qfhs": {"on-audit": false},
+                    "PKSA-qgp8-6q73-5w6n": {"on-audit": false},
+                    "PKSA-24ph-xkrh-y79j": {"on-audit": false},
+                    "PKSA-365x-2zjk-pt47": {"on-audit": false},
+                    "PKSA-b35n-565h-rs4q": {"on-audit": false}
+                  }'
+
             - name: Composer install
               run: composer update --no-interaction --no-progress ${{ matrix.deps == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
+              env:
+                  # setup-php switches the report off
+                  COMPOSER_NO_AUDIT: '0'
 
             - name: Installed packages
               run: composer show
