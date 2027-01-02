@@ -36,7 +36,7 @@ class CovertTest extends TestCase
 {
     private $tmpDir;
 
-    public function setup()
+    protected function setUp(): void
     {
         if (!class_exists('Nyholm\Psr7\ServerRequest')) {
             $this->markTestSkipped('nyholm/psr7 is not installed.');
@@ -226,7 +226,7 @@ class CovertTest extends TestCase
 
     private function createUploadedFile($content, $originalName, $mimeType, $error)
     {
-        $path = tempnam($this->tmpDir, uniqid());
+        $path = tempnam(sys_get_temp_dir(), uniqid());
         file_put_contents($path, $content);
 
         if (class_exists('Symfony\Component\HttpFoundation\HeaderUtils')) {

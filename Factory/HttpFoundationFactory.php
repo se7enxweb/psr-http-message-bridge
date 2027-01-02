@@ -59,6 +59,35 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
 
         $server = array_replace($server, $psrRequest->getServerParams());
 
+        // PSR-7 doesn't keep the query params in sync with the URI, but the query string must match the query bag;
+        // some implementations leave the query params empty, keep the query string for them
+        if (isset($server['QUERY_STRING']) && $queryParams = $psrRequest->getQueryParams()) {
+            @parse_str($server['QUERY_STRING'], $query);
+
+            if ($query !== $queryParams) {
+                $server['QUERY_STRING'] = http_build_query($queryParams, '', '&');
+
+                if (isset($server['REQUEST_URI']) && false !== $pos = strpos($server['REQUEST_URI'], '?')) {
+                    $server['REQUEST_URI'] = substr($server['REQUEST_URI'], 0, $pos + 1).$server['QUERY_STRING'];
+                }
+            }
+        }
+
+        $headers = $psrRequest->getHeaders();
+
+        foreach ($headers as $name => $values) {
+            // HeaderBag reads "_" as "-": like web servers, ignore these names so that they can't stand in for others,
+            // also when the server copied them to the HTTP_* parameters, or to CONTENT_TYPE and CONTENT_LENGTH
+            if (false !== strpos($name, '_')) {
+                $key = strtoupper(strtr($name, '-', '_'));
+                unset($headers[$name], $server['HTTP_'.$key]);
+
+                if ('CONTENT_TYPE' === $key || 'CONTENT_LENGTH' === $key) {
+                    unset($server[$key]);
+                }
+            }
+        }
+
         $parsedBody = $psrRequest->getParsedBody();
         $parsedBody = \is_array($parsedBody) ? $parsedBody : [];
 
@@ -71,7 +100,7 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
             $server,
             $psrRequest->getBody()->__toString()
         );
-        $request->headers->replace($psrRequest->getHeaders());
+        $request->headers->replace($headers);
 
         return $request;
     }

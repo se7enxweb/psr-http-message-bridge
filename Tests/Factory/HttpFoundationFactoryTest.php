@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\PsrHttpMessage\Tests\Factory;
 
+use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UploadedFileInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -20,6 +21,7 @@ use Symfony\Bridge\PsrHttpMessage\Tests\Fixtures\Stream;
 use Symfony\Bridge\PsrHttpMessage\Tests\Fixtures\UploadedFile;
 use Symfony\Bridge\PsrHttpMessage\Tests\Fixtures\Uri;
 use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 /**
  * @author Kévin Dunglas <dunglas@gmail.com>
@@ -32,7 +34,7 @@ class HttpFoundationFactoryTest extends TestCase
     /** @var string */
     private $tmpDir;
 
-    public function setup()
+    protected function setUp(): void
     {
         $this->factory = new HttpFoundationFactory();
         $this->tmpDir = sys_get_temp_dir();
@@ -81,6 +83,82 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('The body', $symfonyRequest->getContent());
         $this->assertEquals('1.0', $symfonyRequest->headers->get('X-Dunglas-API-Platform'));
         $this->assertEquals(['a', 'b'], $symfonyRequest->headers->get('X-data', null, false));
+    }
+
+    public function testCreateRequestWithQueryParamsNotInSyncWithTheUri()
+    {
+        // e.g. query params parsed from a raw query string that the URI ends at the "#"
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?id=1#&id=2')
+            ->withQueryParams(['id' => '2']);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame(['id' => '2'], $symfonyRequest->query->all());
+        $this->assertSame('id=2', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('http://example.com/path?id=2', $symfonyRequest->getUri());
+    }
+
+    public function testCreateRequestWithQueryParamsNotInSyncWithTheServerParams()
+    {
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?id=1', ['REQUEST_URI' => '/path?id=1', 'QUERY_STRING' => 'id=1'])
+            ->withQueryParams(['id' => '2']);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('id=2', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('/path?id=2', $symfonyRequest->getRequestUri());
+    }
+
+    public function testCreateRequestKeepsTheQueryStringInSyncWithQueryParams()
+    {
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?b=1&a=%41&c%5B%5D=x+y')
+            ->withQueryParams(['b' => '1', 'a' => 'A', 'c' => ['x y']]);
+
+        $this->assertSame('b=1&a=%41&c%5B%5D=x+y', $this->factory->createRequest($serverRequest)->server->get('QUERY_STRING'));
+    }
+
+    public function testCreateRequestKeepsTheQueryStringWithoutQueryParams()
+    {
+        $serverRequest = (new Psr17Factory())->createServerRequest('GET', 'http://example.com/path?a=1')->withQueryParams([]);
+
+        $this->assertSame('a=1', $this->factory->createRequest($serverRequest)->server->get('QUERY_STRING'));
+    }
+
+    /**
+     * @dataProvider provideHeadersWithUnderscores
+     */
+    public function testCreateRequestIgnoresHeaderNamesWithUnderscores(array $headers, array $expected, array $server = [])
+    {
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'GET', null, $server);
+        $request = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame($expected, $request->headers->all()['x-forwarded-for'] ?? []);
+        $this->assertFalse($request->server->has('HTTP_X_FORWARDED_FOR'));
+    }
+
+    public static function provideHeadersWithUnderscores(): iterable
+    {
+        yield [['X_Forwarded_For' => ['127.0.0.1']], []];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'x_forwarded-for' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X_Forwarded_For' => ['127.0.0.1']], [], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9'], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+    }
+
+    public function testCreateRequestIgnoresContentHeaderNamesWithUnderscoresInServerParams()
+    {
+        $headers = ['Content-Type' => ['text/plain'], 'Content_Type' => ['application/json'], 'Content_Length' => ['999']];
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'POST', null, ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '999']);
+
+        $request = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('text/plain', $request->headers->get('Content-Type'));
+        $this->assertNull($request->headers->get('Content-Length'));
+        $this->assertFalse($request->server->has('CONTENT_TYPE'));
+        $this->assertFalse($request->server->has('CONTENT_LENGTH'));
     }
 
     public function testCreateRequestWithNullParsedBody()
@@ -160,16 +238,15 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('An uploaded file.', file_get_contents($this->tmpDir.'/'.$uniqid));
     }
 
-    /**
-     * @expectedException        \Symfony\Component\HttpFoundation\File\Exception\FileException
-     * @expectedExceptionMessage The file "e" could not be written on disk.
-     */
     public function testCreateUploadedFileWithError()
     {
         $uploadedFile = $this->createUploadedFile('Error.', UPLOAD_ERR_CANT_WRITE, 'e', 'text/plain');
         $symfonyUploadedFile = $this->callCreateUploadedFile($uploadedFile);
 
         $this->assertEquals(UPLOAD_ERR_CANT_WRITE, $symfonyUploadedFile->getError());
+
+        $this->expectException(FileException::class);
+        $this->expectExceptionMessage('The file "e" could not be written on disk.');
 
         $symfonyUploadedFile->move($this->tmpDir, 'shouldFail.txt');
     }
@@ -186,7 +263,9 @@ class HttpFoundationFactoryTest extends TestCase
     {
         $reflection = new \ReflectionClass($this->factory);
         $createUploadedFile = $reflection->getMethod('createUploadedFile');
-        $createUploadedFile->setAccessible(true);
+        if (\PHP_VERSION_ID < 80100) {
+            $createUploadedFile->setAccessible(true);
+        }
 
         return $createUploadedFile->invokeArgs($this->factory, [$uploadedFile]);
     }
